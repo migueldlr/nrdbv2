@@ -376,5 +376,17 @@
 			}
 		}
 	],
-	"page_of": "Page {page} of {pages}"
+	"page_of": "Page {page} of {pages}",
+	"legal": "Legal",
+	"not_legal": "Not legal",
+	"rotated": "Rotated",
+	"penalty": "Penalty",
+	"points_short": [
+		{
+			"declarations": ["input count", "local plural = count: plural"],
+			"selectors": ["plural"],
+			"match": { "plural=one": "{count} pt", "plural=other": "{count} pts" }
+		}
+	],
+	"universal_influence_short": "+{count} inf"
 }

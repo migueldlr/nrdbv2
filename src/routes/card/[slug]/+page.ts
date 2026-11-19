@@ -4,7 +4,7 @@ import { m } from '$lib/paraglide/messages.js';
 import type { PageLoad } from './$types';
 import type { UnifiedCardRow, UnifiedPrintingRow } from '$lib/types';
 import { adaptCard, adaptPrinting } from '$lib/adapter';
-import { getCardNeighbors } from '$lib/cards';
+import { getCardNeighbors, getLegalitySnapshots } from '$lib/cards';
 
 export const ssr = false;
 
@@ -15,7 +15,8 @@ export const load: PageLoad = async ({ data, params }) => {
 			card: data.card,
 			card_next: undefined,
 			card_prev: undefined,
-			printings: data.printings
+			printings: data.printings,
+			snapshots: undefined
 		};
 	}
 
@@ -33,10 +34,11 @@ export const load: PageLoad = async ({ data, params }) => {
 
 	const card_id = printing_id ?? slug;
 
-	const [card, { prev: card_prev, next: card_next }, printings] = await Promise.all([
+	const [card, { prev: card_prev, next: card_next }, printings, snapshots] = await Promise.all([
 		sql<UnifiedCardRow>`SELECT * FROM unified_cards WHERE id = ${card_id} LIMIT 1`,
 		getCardNeighbors(card_id),
-		sql<UnifiedPrintingRow>`SELECT * FROM unified_printings WHERE card_id = ${card_id}`
+		sql<UnifiedPrintingRow>`SELECT * FROM unified_printings WHERE card_id = ${card_id}`,
+		getLegalitySnapshots()
 	]);
 
 	if (!card.length) {
@@ -48,6 +50,7 @@ export const load: PageLoad = async ({ data, params }) => {
 		card: adaptCard(card[0]),
 		card_next,
 		card_prev,
-		printings: printings.map(adaptPrinting)
+		printings: printings.map(adaptPrinting),
+		snapshots
 	};
 };

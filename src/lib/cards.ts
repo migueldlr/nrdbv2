@@ -1,5 +1,6 @@
 import { adaptCard } from './adapter';
 import type { Card } from './api.types';
+import type { LegalitySnapshot } from './legality';
 import { sql } from './sqlite';
 import type { UnifiedCardRow } from './sqlite.types';
 
@@ -25,4 +26,10 @@ export async function getCardNeighbors(cardId: string): Promise<{ prev?: Card; n
 		prev: prev.length ? adaptCard(prev[0]) : undefined,
 		next: next.length ? adaptCard(next[0]) : undefined
 	};
+}
+
+export function getLegalitySnapshots(): Promise<LegalitySnapshot[]> {
+	return sql<LegalitySnapshot>`
+		SELECT format_id, card_pool_id, date_start, restriction_id FROM snapshots
+	`;
 }

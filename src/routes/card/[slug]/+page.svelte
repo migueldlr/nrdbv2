@@ -10,6 +10,8 @@
 	import CardStats from '$lib/components/card/CardStats.svelte';
 	import PrintingSelector from '$lib/components/card/PrintingSelector.svelte';
 	import PrintingCredits from '$lib/components/card/PrintingCredits.svelte';
+	import LegalitySummary from '$lib/components/card/LegalitySummary.svelte';
+	import { build_legality, type LegalitySnapshot } from '$lib/legality';
 	import CardRulings from '$lib/components/card/CardRulings.svelte';
 	import CardReviews from '$lib/components/card/CardReviews.svelte';
 	import { getCardModalStats } from '$lib/components/card/modal-stats';
@@ -24,7 +26,7 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import { m, next, previous } from '$lib/paraglide/messages';
 	import HeaderImage from '$lib/components/HeaderImage.svelte';
-	import { getCardNeighbors } from '$lib/cards';
+	import { getCardNeighbors, getLegalitySnapshots } from '$lib/cards';
 	import { db_ready } from '$lib/store';
 
 	interface Props {
@@ -43,6 +45,21 @@
 		[...data.printings].sort((a, b) =>
 			b.attributes.date_release.localeCompare(a.attributes.date_release)
 		)
+	);
+
+	const today = new Date().toLocaleDateString('sv-SE');
+
+	const release_dates = $derived(data.printings.map((p) => p.attributes.date_release).toSorted());
+
+	let cold_snapshots: LegalitySnapshot[] = $state([]);
+
+	$effect(() => {
+		if (data.snapshots || !$db_ready) return;
+		getLegalitySnapshots().then((snapshots) => (cold_snapshots = snapshots));
+	});
+
+	const legality = $derived(
+		build_legality(data.card.attributes, release_dates, data.snapshots ?? cold_snapshots, today)
 	);
 
 	let selected_printing_id = $state(page.url.searchParams.get('printing'));
@@ -204,6 +221,10 @@
 
 					{#if printing?.attributes.flavor}
 						<p class="flavor">{printing.attributes.flavor}</p>
+					{/if}
+
+					{#if legality.length}
+						<LegalitySummary {legality} />
 					{/if}
 
 					{#if printing}
