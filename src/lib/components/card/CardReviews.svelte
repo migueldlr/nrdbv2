@@ -25,7 +25,7 @@
 		{#if reviews.length > 0}
 			<div class="reviews">
 				{#each reviews as review (review.id)}
-					<Review {review} />
+					<Review {review} collapsible />
 				{/each}
 			</div>
 		{:else}

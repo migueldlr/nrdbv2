@@ -84,6 +84,7 @@
 		heart: 'heart',
 		check: 'circle-check',
 		question: 'circle-question',
+		chevron_right: 'chevron-right',
 		star: 'star',
 		comment: 'comment',
 		alwaysberunning: 'alwaysberunning',
