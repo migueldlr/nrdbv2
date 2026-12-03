@@ -1,9 +1,12 @@
 <script lang="ts">
+	import { page } from '$app/state';
+	import { getCardsByIds } from '$lib/cards';
 	import CardCombobox from '$lib/components/card/CardCombobox.svelte';
 	import DecklistTiles from '$lib/components/decklist/Tiles.svelte';
 	import type { ComboboxItem } from '$lib/components/ui/combobox';
 	import { FACTIONS, NRDB_API_URL } from '$lib/constants';
 	import { faction_name } from '$lib/i18n';
+	import { db_ready } from '$lib/store';
 	import type { Decklist } from '$lib/types';
 
 	let search_results = $state<Decklist[]>([]);
@@ -16,33 +19,14 @@
 	const included_cards_label = 'Contains cards';
 	const excluded_cards_label = 'Excludes cards';
 
-	const search = async (event: Event) => {
-		event.preventDefault();
+	const url_card_ids = $derived(page.url.searchParams.getAll('cards[]').filter(Boolean));
 
-		const form_data = new FormData(event.target as HTMLFormElement);
-		const parameters = new URLSearchParams();
-		parameters.set('page[size]', '20');
-		parameters.set('sort', '-created_at');
-
-		const faction = form_data.get('faction');
-		if (faction) parameters.set('filter[faction_id]', String(faction));
-
-		const author = form_data.get('author');
-		if (author) parameters.set('filter[user_id][match]', String(author));
-
-		const title = form_data.get('title');
-		if (title) parameters.set('filter[name][match]', String(title));
-
-		if (included_cards.length > 0) {
-			parameters.set('filter[card_id]', included_cards.map((card) => card.id).join(','));
-		}
-
-		if (excluded_cards.length > 0) {
-			parameters.set(
-				'filter[exclude_card_id]',
-				excluded_cards.map((card) => card.id).join(',')
-			);
-		}
+	const run_search = async (filters: Record<string, string>) => {
+		const parameters = new URLSearchParams({
+			'page[size]': '20',
+			sort: '-created_at',
+			...filters
+		});
 
 		is_searching = true;
 		search_error = null;
@@ -60,6 +44,63 @@
 			is_searching = false;
 			has_searched = true;
 		}
+	};
+
+	$effect(() => {
+		if (url_card_ids.length === 0) return;
+
+		included_cards = url_card_ids.map((id) => ({ id, title: id }));
+		void run_search({ 'filter[card_id]': url_card_ids.join(',') });
+	});
+
+	$effect(() => {
+		if (!$db_ready || url_card_ids.length === 0) return;
+
+		let cancelled = false;
+
+		void (async () => {
+			try {
+				const cards = await getCardsByIds(url_card_ids);
+				if (cancelled) return;
+				const titles = new Map(cards.map((card) => [card.id, card.attributes.title]));
+				included_cards = included_cards.map((card) => ({
+					...card,
+					title: titles.get(card.id) ?? card.title
+				}));
+			} catch (error) {
+				console.error('[DECKLIST] Failed to resolve card titles:', error);
+			}
+		})();
+
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	const search = async (event: Event) => {
+		event.preventDefault();
+
+		const form_data = new FormData(event.target as HTMLFormElement);
+		const filters: Record<string, string> = {};
+
+		const faction = form_data.get('faction');
+		if (faction) filters['filter[faction_id]'] = String(faction);
+
+		const author = form_data.get('author');
+		if (author) filters['filter[user_id][match]'] = String(author);
+
+		const title = form_data.get('title');
+		if (title) filters['filter[name][match]'] = String(title);
+
+		if (included_cards.length > 0) {
+			filters['filter[card_id]'] = included_cards.map((card) => card.id).join(',');
+		}
+
+		if (excluded_cards.length > 0) {
+			filters['filter[exclude_card_id]'] = excluded_cards.map((card) => card.id).join(',');
+		}
+
+		await run_search(filters);
 	};
 </script>
 
