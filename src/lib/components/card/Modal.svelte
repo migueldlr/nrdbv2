@@ -56,7 +56,7 @@
 			style="--faction: var(--{attributes.faction_id}); --faction-contrast: var(--{attributes.faction_id}-contrast)"
 		>
 			<div class="card-modal__art">
-				<CardImage card={printing ?? card} loading="eager" href={null} />
+				<CardImage card={printing ?? card} priority href={null} />
 			</div>
 
 			<div class="card-modal__info">

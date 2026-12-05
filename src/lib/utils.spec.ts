@@ -1,12 +1,18 @@
 import { describe, it, expect /* vi */ } from 'vitest';
 import {
+	getCardImageSrcSet,
 	getHighResImage,
 	export_format,
 	group_cards_by_type,
 	/* print, download_file, */ validate_markdown
 } from './utils';
 import { CARNIVORE, CONDUIT, COOKBOOK, SURE_GAMBLE } from './cards.fixture';
-import { createMockCard, createMockPrinting, create_mock_deck } from './test-helpers';
+import {
+	createMockCard,
+	createMockImages,
+	createMockPrinting,
+	create_mock_deck
+} from './test-helpers';
 import type { FileFormat } from './types';
 // import { format } from './paraglide/messages';
 
@@ -91,6 +97,48 @@ describe('getHighResImage', () => {
 		});
 
 		expect(getHighResImage(printing)).toBe('printing-large');
+	});
+});
+
+describe('getCardImageSrcSet', () => {
+	it.each([
+		{
+			label: 'includes 750w when xlarge is available',
+			xlarge: true,
+			expected: [
+				'https://card-images.netrunnerdb.com/v2/tiny/30030.jpg 51w',
+				'https://card-images.netrunnerdb.com/v2/small/30030.jpg 116w',
+				'https://card-images.netrunnerdb.com/v2/medium/30030.jpg 165w',
+				'https://card-images.netrunnerdb.com/v2/large/30030.jpg 300w',
+				'https://card-images.netrunnerdb.com/v2/xlarge/30030.webp 750w'
+			].join(', ')
+		},
+		{
+			label: 'omits 750w when xlarge is absent',
+			xlarge: false,
+			expected: [
+				'https://card-images.netrunnerdb.com/v2/tiny/30030.jpg 51w',
+				'https://card-images.netrunnerdb.com/v2/small/30030.jpg 116w',
+				'https://card-images.netrunnerdb.com/v2/medium/30030.jpg 165w',
+				'https://card-images.netrunnerdb.com/v2/large/30030.jpg 300w'
+			].join(', ')
+		}
+	])('$label', ({ xlarge, expected }) => {
+		const card = createMockCard('1', 'Test Card', ['elevation'], {
+			latest_printing_images: createMockImages('30030', { xlarge })
+		});
+
+		expect(getCardImageSrcSet(card)).toBe(expected);
+	});
+
+	it('skips empty URLs and returns undefined when fewer than two variants exist', () => {
+		const card = createMockCard('3', 'Single Variant', ['core'], {
+			latest_printing_images: {
+				nrdb_classic: { tiny: '', small: '', medium: '', large: 'only-large.jpg' }
+			}
+		});
+
+		expect(getCardImageSrcSet(card)).toBeUndefined();
 	});
 });
 

@@ -164,5 +164,9 @@ describe('Card Modal', () => {
 			'Access, once per turn → Trash 2 cards from your grip: Trash the card you are accessing.',
 			'Limit 1 console per player.'
 		]);
+
+		const img = page.getByRole('dialog').getByRole('img', { name: 'Carnivore' });
+		await expect.element(img).toHaveAttribute('fetchpriority', 'high');
+		expect(img.element().hasAttribute('srcset')).toBe(false);
 	});
 });

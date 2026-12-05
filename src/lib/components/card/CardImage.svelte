@@ -2,16 +2,16 @@
 	import { localizeHref } from '$lib/paraglide/runtime';
 	import { m } from '$lib/paraglide/messages.js';
 	import type { Card, Printing } from '$lib/types';
-	import { getHighResImage } from '$lib/utils';
+	import { getCardImageSrcSet, getHighResImage } from '$lib/utils';
 
 	interface Props {
 		card: Card | Printing;
 		href?: string | null;
 		loading?: 'lazy' | 'eager';
+		priority?: boolean;
 		class?: string;
 		boxShadow?: boolean;
 		hasTransition?: boolean;
-		responsive?: boolean;
 	}
 
 	const {
@@ -19,10 +19,10 @@
 		// TODO: review/implement proper href routing for printings, currently does nothing (maybe use an achor of #printings instead?)
 		href = `/card/${card && 'type' in card && card.type === 'printings' ? `${card.attributes.card_id}?printing=${card.id}` : card.id}`,
 		loading = 'lazy',
+		priority = false,
 		class: className = '',
 		boxShadow = true,
-		hasTransition = false,
-		responsive = true
+		hasTransition = false
 	}: Props = $props();
 
 	const get_title = (value: Props['card']): string => {
@@ -33,49 +33,30 @@
 		return value.attributes.printing_ids ?? [];
 	};
 
-	const get_printing_card_id = (value: Props['card']): string => {
-		return 'card_id' in value.attributes ? value.attributes.card_id : value.id;
-	};
-
 	const is_printing = (value: Props['card']): value is Printing => {
 		return 'type' in value && value.type === 'printings';
 	};
+
+	const effective_loading = $derived(priority ? 'eager' : loading);
+	const src = $derived(getHighResImage(card));
+	const srcset = $derived(priority ? undefined : getCardImageSrcSet(card));
 </script>
 
 {#snippet image(card: Props['card'])}
-	{#if responsive}
-		<picture>
-			<source
-				srcset={getHighResImage(card, 'small')}
-				type="image/jpeg"
-				media="(max-width:936px)"
-			/>
-			<source
-				srcset={getHighResImage(card, 'large')}
-				type="image/jpeg"
-				media="(min-width:936px)"
-			/>
-			<img
-				crossorigin="anonymous"
-				class="card {className}"
-				class:shadow={boxShadow}
-				src={getHighResImage(card)}
-				alt={get_title(card)}
-				{loading}
-				style:view-transition-name={hasTransition ? `card-${card.id}` : ''}
-			/>
-		</picture>
-	{:else}
-		<img
-			crossorigin="anonymous"
-			class="card {className}"
-			class:shadow={boxShadow}
-			src={getHighResImage(card)}
-			alt={get_title(card)}
-			{loading}
-			style:view-transition-name={hasTransition ? `card-${card.id}` : ''}
-		/>
-	{/if}
+	<img
+		crossorigin="anonymous"
+		class="card {className}"
+		class:shadow={boxShadow}
+		loading={effective_loading}
+		fetchpriority={priority ? 'high' : undefined}
+		sizes={srcset ? 'auto, 200px' : undefined}
+		{srcset}
+		{src}
+		width="300"
+		height="418"
+		alt={get_title(card)}
+		style:view-transition-name={hasTransition ? `card-${card.id}` : ''}
+	/>
 {/snippet}
 
 {#if get_printing_ids(card).length > 0 || is_printing(card)}
@@ -90,15 +71,16 @@
 
 <style>
 	.card-link {
-		display: inline-block;
+		display: block;
 		text-decoration: none;
 	}
 
 	img.card {
-		display: flex;
+		display: block;
 		aspect-ratio: var(--card-aspect-ratio);
 		border-radius: var(--card-radius);
 		width: 100%;
+		height: auto;
 	}
 
 	img.card.shadow {

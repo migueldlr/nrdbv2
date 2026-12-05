@@ -61,7 +61,7 @@
 			rel="preload"
 			href={getHighResImage(data.card_prev)}
 			as="image"
-			fetchpriority="high"
+			crossorigin="anonymous"
 		/>
 	{/if}
 
@@ -70,7 +70,7 @@
 			rel="preload"
 			href={getHighResImage(data.card_next)}
 			as="image"
-			fetchpriority="high"
+			crossorigin="anonymous"
 		/>
 	{/if}
 </Meta>
@@ -84,9 +84,9 @@
 		<aside class="rail">
 			<div class="cover">
 				{#if !printing || printing.id === data.card.attributes.latest_printing_id}
-					<CardImage card={data.card} hasTransition={true} href={null} />
+					<CardImage card={data.card} priority hasTransition={true} href={null} />
 				{:else}
-					<CardImage card={printing} href={null} />
+					<CardImage card={printing} priority href={null} />
 				{/if}
 			</div>
 

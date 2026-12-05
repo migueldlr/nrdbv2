@@ -16,6 +16,7 @@
 		<img src={card} alt="" aria-hidden="true" role="presentation" />
 	{:else}
 		<img
+			crossorigin="anonymous"
 			src={getHighResImage(card)}
 			alt={card.attributes.title}
 			aria-hidden="true"
