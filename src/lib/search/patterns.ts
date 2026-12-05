@@ -50,6 +50,7 @@ export const RE_QUOTED_GROUP = /!?\([^()]*"[^"]+"[^()]*\)/g;
 
 const PUNCTUATION = '[,.;!?]+';
 export const RE_TRAILING_PUNCTUATION = new RegExp(`${PUNCTUATION}$`);
+export const RE_PUNCTUATION = new RegExp(`^${PUNCTUATION}$`);
 
 export const RE_NUMBER = /^\d+$/;
 export const RE_OPERATOR = /^(?:[<>]=?|=)$/;
