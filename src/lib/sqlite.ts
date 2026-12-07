@@ -103,12 +103,13 @@ export const download_and_extract_sqlite = async (sqlite_url: string): Promise<v
 	}
 
 	const decompressedStream = response.body.pipeThrough(new DecompressionStream('gzip'));
+	const decompressedBuffer = await new Response(decompressedStream).arrayBuffer();
 
 	console.info('[SQLITE] Overwriting local SQLite database with decompressed data');
-	await overwriteDatabaseFile(decompressedStream);
+	await overwriteDatabaseFile(decompressedBuffer);
 };
 
-const update_database = async (): Promise<void> => {
+const revalidate_database = async (): Promise<void> => {
 	const [sqlite_url, stored_url] = await Promise.all([
 		fetch_published_databases(),
 		get_current_sqlite_url()
@@ -116,7 +117,7 @@ const update_database = async (): Promise<void> => {
 	if (sqlite_url === null) {
 		throw new Error('No valid database URL found in published_databases response');
 	}
-	if (stored_url === sqlite_url && (await check_sqlite_db_populated())) {
+	if (stored_url === sqlite_url) {
 		console.log(`[SQLITE] ${NRDB_SQLITE_NAME} already exists and is up to date in OPFS.`);
 		return;
 	}
@@ -125,13 +126,37 @@ const update_database = async (): Promise<void> => {
 	await set_current_sqlite_url(sqlite_url);
 };
 
-const prepare_database = async (): Promise<void> => {
+const populate_cold_database = async (): Promise<boolean> => {
+	const sqlite_url = await fetch_published_databases();
+	if (sqlite_url === null) {
+		throw new Error('No valid database URL found in published_databases response');
+	}
+	await download_and_extract_sqlite(sqlite_url);
+	console.log(`[SQLITE] ${NRDB_SQLITE_NAME} downloaded and saved to OPFS.`);
 	try {
-		await update_database();
+		await set_current_sqlite_url(sqlite_url);
+	} catch (error) {
+		console.error('[SQLITE] Failed to store current SQLite URL:', error);
+	}
+	return true;
+};
+
+const prepare_database = async (): Promise<void> => {
+	if (await check_sqlite_db_populated()) {
+		void revalidate_database().catch((error) => {
+			console.error('[SQLITE] Failed to update local database:', error);
+		});
+		return;
+	}
+
+	let downloaded = false;
+	try {
+		downloaded = await populate_cold_database();
 	} catch (error) {
 		console.error('[SQLITE] Failed to update local database:', error);
 	}
-	if (!(await check_sqlite_db_populated())) {
+
+	if (!downloaded || !(await check_sqlite_db_populated())) {
 		throw new Error('Local database is unavailable');
 	}
 };
