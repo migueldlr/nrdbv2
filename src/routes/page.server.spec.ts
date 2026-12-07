@@ -19,23 +19,33 @@ const jsonResponse = (data: unknown): Response =>
 		headers: { 'content-type': 'application/json' }
 	});
 
+const EXPECTED_DECKLIST_FIELDS = 'user_id,identity_card_id,name,faction_id,card_slots';
+const EXPECTED_CARD_FIELDS =
+	'title,card_type_id,faction_id,influence_cost,text,printing_ids,latest_printing_images';
+
 const latestDecklists = [decklist, secondDecklist];
+const decklistsUrl = new URL(`${NRDB_API_URL}/decklists`);
+decklistsUrl.searchParams.set('page[size]', '10');
+decklistsUrl.searchParams.set('fields[decklists]', EXPECTED_DECKLIST_FIELDS);
+
 const latestCardsUrl = new URL(`${NRDB_API_URL}/cards`);
 latestCardsUrl.searchParams.set(
 	'filter[decklist_id]',
 	latestDecklists.map(({ id }) => id).join(',')
 );
 latestCardsUrl.searchParams.set('page[size]', '1000');
+latestCardsUrl.searchParams.set('fields[cards]', EXPECTED_CARD_FIELDS);
 
 const firstDecklistCardsUrl = new URL(`${NRDB_API_URL}/cards`);
 firstDecklistCardsUrl.searchParams.set('filter[decklist_id]', decklist.id);
 firstDecklistCardsUrl.searchParams.set('page[size]', '1000');
+firstDecklistCardsUrl.searchParams.set('fields[cards]', EXPECTED_CARD_FIELDS);
 
 async function loadHomePage(hasLocalDatabase: boolean, cardsResponse?: Response) {
 	const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 		const url = String(input);
 
-		if (url === `${NRDB_API_URL}/decklists?page[size]=10`) {
+		if (url === String(decklistsUrl)) {
 			return jsonResponse(latestDecklists);
 		}
 		if (url === String(firstDecklistCardsUrl) || url === String(latestCardsUrl)) {
@@ -67,7 +77,7 @@ describe('home page decklist tiles', () => {
 		expect(decklist_of_the_week).toEqual({ identity: cards[0], decklist, cards });
 		expect(decklist_tiles).toEqual([{ decklist }, { decklist: secondDecklist }]);
 		expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual([
-			`${NRDB_API_URL}/decklists?page[size]=10`,
+			String(decklistsUrl),
 			String(firstDecklistCardsUrl)
 		]);
 	});
@@ -85,7 +95,7 @@ describe('home page decklist tiles', () => {
 			{ decklist: secondDecklist, cards: cards.slice(0, 2) }
 		]);
 		expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual([
-			`${NRDB_API_URL}/decklists?page[size]=10`,
+			String(decklistsUrl),
 			String(latestCardsUrl)
 		]);
 	});

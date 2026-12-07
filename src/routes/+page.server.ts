@@ -4,6 +4,25 @@ import type { PageServerLoad } from './$types';
 import type { Card, CollectionResponse, Decklist } from '$lib/types';
 import { m } from '$lib/paraglide/messages.js';
 
+// Keep in sync with attributes read by homepage components (Summary, Breakdown, Tiles, Tile, Fan, CardImage, Tooltip).
+const HOMEPAGE_DECKLIST_FIELDS = [
+	'user_id',
+	'identity_card_id',
+	'name',
+	'faction_id',
+	'card_slots'
+] as const satisfies readonly (keyof Decklist['attributes'])[];
+
+const HOMEPAGE_CARD_FIELDS = [
+	'title',
+	'card_type_id',
+	'faction_id',
+	'influence_cost',
+	'text',
+	'printing_ids',
+	'latest_printing_images'
+] as const satisfies readonly (keyof Card['attributes'])[];
+
 const cards_for_decklist = (decklist: Decklist, cards_by_id: Map<string, Card>): Card[] =>
 	Object.keys(decklist.attributes.card_slots)
 		.map((id) => cards_by_id.get(id))
@@ -14,6 +33,7 @@ export const load: PageServerLoad = async ({ cookies, fetch }) => {
 		const url = new URL(`${NRDB_API_URL}/cards`);
 		url.searchParams.set('filter[decklist_id]', decklist_ids.join(','));
 		url.searchParams.set('page[size]', '1000');
+		url.searchParams.set('fields[cards]', HOMEPAGE_CARD_FIELDS.join(','));
 
 		const response = await fetch(url);
 		if (!response.ok) {
@@ -24,7 +44,11 @@ export const load: PageServerLoad = async ({ cookies, fetch }) => {
 		return json.data ?? [];
 	};
 
-	const decklists_promise = fetch(`${NRDB_API_URL}/decklists?page[size]=10`)
+	const decklists_url = new URL(`${NRDB_API_URL}/decklists`);
+	decklists_url.searchParams.set('page[size]', '10');
+	decklists_url.searchParams.set('fields[decklists]', HOMEPAGE_DECKLIST_FIELDS.join(','));
+
+	const decklists_promise = fetch(decklists_url)
 		.then((response) => {
 			if (!response.ok) {
 				throw new Error(`Decklists request failed with status ${response.status}`);
