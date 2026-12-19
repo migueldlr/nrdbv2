@@ -380,5 +380,16 @@
 	],
 	"no_decklists_match": "No decklists match these filters.",
 	"page_of": "Page {page} of {pages}",
-	"decklist_filters": "Decklist filters"
+	"decklist_filters": "Decklist filters",
+	"legal": "Legal",
+	"never_in_pool": "Never in pool",
+	"rotated": "Rotated",
+	"points_short": [
+		{
+			"declarations": ["input count", "local plural = count: plural"],
+			"selectors": ["plural"],
+			"match": { "plural=one": "{count} pt", "plural=other": "{count} pts" }
+		}
+	],
+	"universal_influence_short": "+{count} inf"
 }
