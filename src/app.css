@@ -99,7 +99,13 @@
 		--weyland_consortium-contrast: #ffffff;
 
 		/* States, namely for badges (and likely others */
-		--verified: #698146;
+		--verified: var(--legality-green);
+
+		/* GitHub Primer (https://primer.style/product/primitives/color/) success, danger, attention and muted */
+		--legality-green: light-dark(#1a7f37, #3fb950);
+		--legality-red: light-dark(#d1242f, #f85149);
+		--legality-amber: light-dark(#9a6700, #d29922);
+		--legality-gray: light-dark(#59636e, #9198a1);
 
 		/* Animations & transitions */
 		--transition: 0.1s;
@@ -113,6 +119,10 @@
 			--background: light-dark(#cfcfcf, #000000);
 			--foreground: light-dark(#ffffff, #222222);
 			--border: light-dark(#a6a6a6, #7f7f7f);
+			/* GitHub Primer (https://primer.style/product/primitives/color/) success, danger, attention and muted */
+			--legality-green: light-dark(#04591f, #2bd853);
+			--legality-red: light-dark(#960d1e, #ff9492);
+			--legality-amber: light-dark(#603700, #f0b72f);
 		}
 	}
 
