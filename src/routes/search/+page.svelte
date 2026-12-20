@@ -2,29 +2,21 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { afterNavigate, replaceState } from '$app/navigation';
-	import { localizeHref } from '$lib/paraglide/runtime';
 	import {
-		db_ready,
-		openCardModal,
 		search_input,
 		search_mode,
 		search_format,
 		DEFAULT_SEARCH_FORMAT,
 		DEFAULT_SEARCH_MODE
 	} from '$lib/store';
-	import { searchCards } from '$lib/search';
-	import type { Card } from '$lib/types';
+	import { CardSearch } from '$lib/search/card_search.svelte';
 	import Meta from '$lib/components/layout/PageMeta.svelte';
 	import Header from '$lib/components/layout/Header.svelte';
 	import Container from '$lib/components/ui/Container.svelte';
-	import CardImage from '$lib/components/card/CardImage.svelte';
-	import Table from '$lib/components/ui/Table.svelte';
-	import Ghost from '$lib/components/ui/Ghost.svelte';
-	import GhostText from '$lib/components/ui/GhostText.svelte';
+	import CardResults from '$lib/components/search/CardResults.svelte';
+	import SearchControls from '$lib/components/search/SearchControls.svelte';
 	import ToggleGroup, { type ToggleOption } from '$lib/components/ui/ToggleGroup.svelte';
 	import { isDeckFormat } from '$lib/model/deck_formats';
-	import { format_toggle_options } from '$lib/i18n';
-	import { SEARCH_MODE_OPTIONS } from '$lib/constants';
 	import { m } from '$lib/paraglide/messages.js';
 	import { readQueryParams, setQueryParams } from '$lib/urls/query_params';
 
@@ -35,18 +27,21 @@
 	];
 	const DEFAULT_VIEW = VIEW_OPTIONS[0].value;
 
-	const ERROR_DELAY_MS = 300;
-
 	let view = $state<View>(DEFAULT_VIEW);
 	let ready = $state(false);
 
 	const input = $derived($search_input.trim());
 
 	let input_element = $state<HTMLInputElement | null>(null);
-	let cards = $state<Card[]>([]);
-	let error_message = $state<string | null>(null);
-	let is_first_load = $state(true);
-	let search_request_id = 0;
+
+	const search = new CardSearch(
+		() => input,
+		() => ({
+			mode: $search_mode,
+			format: $search_format,
+			matchAllWhenBlank: true
+		})
+	);
 
 	const read_url = (params: URLSearchParams) => {
 		const format_param = params.get('format') ?? '';
@@ -89,74 +84,6 @@
 		}
 	});
 
-	$effect(() => {
-		if (!$db_ready) {
-			return;
-		}
-
-		const options = {
-			mode: $search_mode,
-			format: $search_format,
-			matchAllWhenBlank: true
-		};
-		const request_id = ++search_request_id;
-		let error_timer: ReturnType<typeof setTimeout> | undefined;
-
-		(async () => {
-			try {
-				const { cards: results, error } = await searchCards(input, options);
-
-				if (request_id !== search_request_id) {
-					return;
-				}
-
-				if (error) {
-					error_timer = setTimeout(() => {
-						cards = [];
-						error_message = error.message;
-					}, ERROR_DELAY_MS);
-					return;
-				}
-
-				cards = results;
-				error_message = null;
-			} catch (error) {
-				if (request_id !== search_request_id) {
-					return;
-				}
-
-				console.error('Failed to load search results:', error);
-				cards = [];
-				error_message = error instanceof Error ? error.message : String(error);
-			} finally {
-				if (request_id === search_request_id) {
-					is_first_load = false;
-				}
-			}
-		})();
-
-		return () => clearTimeout(error_timer);
-	});
-
-	const open_grid_card = (
-		event: MouseEvent & { currentTarget: HTMLAnchorElement },
-		card: Card
-	) => {
-		if (
-			event.defaultPrevented ||
-			event.button !== 0 ||
-			event.ctrlKey ||
-			event.metaKey ||
-			event.shiftKey ||
-			event.altKey
-		) {
-			return;
-		}
-
-		event.preventDefault();
-		openCardModal(card, { returnFocusTo: event.currentTarget });
-	};
-
 	const on_key_down = (event: KeyboardEvent) => {
 		if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
 			event.preventDefault();
@@ -184,96 +111,20 @@
 		/>
 	{/snippet}
 
-	<div class="search-form" role="search">
-		<GhostText bind:value={$search_input} bind:inputElement={input_element} />
-	</div>
-
-	<div class="search-options">
-		<div class="search-toggles">
-			<ToggleGroup
-				options={SEARCH_MODE_OPTIONS}
-				label={m.search_mode()}
-				size="sm"
-				selected={$search_mode}
-				onselect={(next) => ($search_mode = next)}
-			/>
-			<ToggleGroup
-				options={format_toggle_options}
-				label={m.format()}
-				size="sm"
-				selected={$search_format}
-				onselect={(next) => ($search_format = next)}
-			/>
-		</div>
-		<p class="result-count" data-id="result-count" role="status">
-			{#if !is_first_load && !error_message}
-				{cards.length} {cards.length === 1 ? m.card() : m.cards()}
+	<SearchControls
+		bind:value={$search_input}
+		bind:inputElement={input_element}
+		bind:mode={$search_mode}
+		bind:format={$search_format}
+	>
+		{#snippet count()}
+			{#if !search.loading && !search.error}
+				{search.cards.length} {search.cards.length === 1 ? m.card() : m.cards()}
 			{/if}
-		</p>
-	</div>
+		{/snippet}
+	</SearchControls>
 </Header>
 
 <Container class="search-results" data-id="search-results">
-	{#if is_first_load}
-		<p class="sr-only" aria-live="polite">{m.searching()}</p>
-		<div class="card-grid" aria-hidden="true">
-			{#each Array(12) as _, index (index)}
-				<Ghost aspect="5/7" card />
-			{/each}
-		</div>
-	{:else if error_message}
-		<p class="search-error" data-id="search-error">{error_message}</p>
-	{:else if cards.length === 0}
-		<p data-id="search-empty">{m.no_cards_found_for_this_search()}</p>
-	{:else if view === 'table'}
-		<Table {cards} />
-	{:else}
-		<div class="card-grid">
-			{#each cards as card (card.id)}
-				<CardImage
-					{card}
-					loading="lazy"
-					hasTransition={true}
-					href={localizeHref(`/card/${card.id}`)}
-					aria-haspopup="dialog"
-					onclick={(event) => open_grid_card(event, card)}
-				/>
-			{/each}
-		</div>
-	{/if}
+	<CardResults cards={search.cards} loading={search.loading} error={search.error} {view} />
 </Container>
-
-<style>
-	.search-form {
-		margin-block: 1.5rem 0;
-	}
-
-	.search-options {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-4);
-		margin-block: 1rem 0;
-	}
-
-	.search-toggles {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-4);
-	}
-
-	.result-count {
-		margin: unset;
-	}
-
-	.search-error {
-		color: var(--jinteki);
-	}
-
-	.card-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-		gap: var(--space-4);
-	}
-</style>
