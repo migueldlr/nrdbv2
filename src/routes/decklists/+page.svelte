@@ -27,11 +27,19 @@
 	let { data }: { data: PageData } = $props();
 
 	const search = $derived(data.search);
+	let latest = $derived(data.search);
 
-	const go = (next: DecklistSearch) =>
-		goto(localizeHref(searchHref(next)), { keepFocus: true, noScroll: true });
+	const go = (next: DecklistSearch) => {
+		latest = next;
+		return goto(localizeHref(searchHref(next)), { keepFocus: true, noScroll: true });
+	};
 
-	const update = (patch: Partial<DecklistSearch>) => go({ ...search, page: 1, ...patch });
+	const update = (patch: Partial<DecklistSearch>) => go({ ...latest, page: 1, ...patch });
+
+	const applyText = (field: 'author' | 'name', value: string) => {
+		const text = value.trim();
+		if (text !== latest[field]) void update({ [field]: text });
+	};
 
 	const sideToggles: ToggleOption<SidesIds>[] = [
 		{ value: 'corp', label: m.corp() },
@@ -53,6 +61,22 @@
 	const pages = $derived(Math.max(1, Math.ceil(data.total / PAGE_SIZE)));
 </script>
 
+{#snippet textField(field: 'author' | 'name', label: string, placeholder: string)}
+	<label class="decklists__field">
+		{label}
+		<input
+			type="search"
+			autocomplete="off"
+			{placeholder}
+			value={latest[field]}
+			onchange={(event) => applyText(field, event.currentTarget.value)}
+			oninput={(event) => {
+				if (!event.currentTarget.value) applyText(field, '');
+			}}
+		/>
+	</label>
+{/snippet}
+
 <Meta title={m.decklists()} />
 
 <Header title={m.decklists()} />
@@ -63,7 +87,7 @@
 			options={sideToggles}
 			label={m.side()}
 			selected={search.side}
-			onselect={(side) => go(selectSide(search, side))}
+			onselect={(side) => go(selectSide(latest, side))}
 		/>
 
 		{#each factionGroups as group (group.side)}
@@ -81,6 +105,11 @@
 				{/snippet}
 			</ToggleGroup>
 		{/each}
+
+		<div class="decklists__fields">
+			{@render textField('author', m.author(), m.author_name())}
+			{@render textField('name', m.name(), m.decklist_name())}
+		</div>
 	</div>
 
 	<div class="decklists__results" aria-busy={navigating.to !== null}>
@@ -145,6 +174,28 @@
 		gap: var(--space-2);
 	}
 
+	.decklists__fields {
+		display: flex;
+		flex-wrap: wrap;
+		flex: 1 1 100%;
+		align-items: center;
+		gap: var(--space-2) var(--space-4);
+	}
+
+	.decklists__field {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		font-size: var(--font-size-sm);
+
+		& input {
+			box-sizing: border-box;
+			width: 15rem;
+			min-width: 0;
+			min-height: 2.25rem;
+		}
+	}
+
 	.decklists__results {
 		margin-block-start: var(--space-4);
 		transition: opacity var(--transition) ease;
@@ -185,6 +236,18 @@
 		width: 2.25rem;
 		height: 2.25rem;
 		padding: 0;
+	}
+
+	@media (max-width: 30rem) {
+		.decklists__field {
+			display: grid;
+			grid-template-columns: 3.5rem 1fr;
+			flex: 1 1 100%;
+
+			& input {
+				width: 100%;
+			}
+		}
 	}
 
 	@media (pointer: coarse) {

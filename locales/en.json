@@ -364,6 +364,7 @@
 	"copied": "Copied",
 	"copy_to_clipboard": "Copy to clipboard",
 	"export_format": "Export {format}",
+	"author": "Author",
 	"clear_all": "Clear all",
 	"decklist_count": [
 		{
